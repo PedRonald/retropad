@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>RetroPad — Emulador no Navegador</title>
+<style>
+  :root {
+    --bg-0: #0a0e1a;
+    --bg-1: #121829;
+    --bg-2: #1a2238;
+    --bg-3: #232d49;
+    --accent: #ff5e3a;
+    --accent-2: #4dd2ff;
+    --accent-3: #b8ff5e;
+    --text-0: #f5f7fb;
+    --text-1: #a8b2c8;
+    --text-2: #6b7693;
+    --border: #2a3552;
+    --shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: radial-gradient(circle at 20% 0%, var(--bg-2) 0%, var(--bg-0) 60%);
+    color: var(--text-0);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    overflow: hidden;
+  }
+  .app {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    grid-template-rows: 56px 1fr;
+    height: 100vh;
+    grid-template-areas: "header header" "sidebar main";
+  }
+  header {
+    grid-area: header;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    background: rgba(18, 24, 41, 0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: 0.5px; }
+  .logo-mark {
+    width: 28px; height: 28px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: white; font-weight: 900;
+    box-shadow: 0 4px 12px rgba(255,94,58,0.4);
+  }
+  .header-actions { display: flex; gap: 8px; }
+  .btn {
+    background: var(--bg-3);
+    color: var(--text-0);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.18s ease;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: var(--bg-2); border-color: var(--accent-2); transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), #ff7a5e); border-color: transparent; }
+  .btn.primary:hover { box-shadow: 0 6px 20px rgba(255,94,58,0.45); }
+  .btn.ghost { background: transparent; }
+  .btn.icon { padding: 8px; width: 36px; justify-content: center; }
+
+  aside {
+    grid-area: sidebar;
+    background: rgba(18, 24, 41, 0.6);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px 12px;
+  }
+  aside h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--text-2);
+    margin: 16px 12px 8px;
+    font-weight: 600;
+  }
+  aside h3:first-child { margin-top: 0; }
+
+  .sys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 4px; }
+  .sys-btn {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 6px;
+    cursor: pointer;
+    color: var(--text-1);
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.18s ease;
+    text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .sys-btn .sys-icon { font-size: 18px; line-height: 1; }
+  .sys-btn:hover { background: var(--bg-3); color: var(--text-0); border-color: var(--accent-2); }
+  .sys-btn.active {
+    background: linear-gradient(135deg, rgba(255,94,58,0.18), rgba(77,210,255,0.10));
+    border-color: var(--accent);
+    color: var(--text-0);
+    box-shadow: 0 4px 14px rgba(255,94,58,0.25);
+  }
+
+  .rom-list { display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
+  .rom-item {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+    color: var(--text-1);
+    font-size: 12px;
+    display: flex; align-items: center; gap: 8px;
+    transition: all 0.15s ease;
+  }
+  .rom-item:hover { background: var(--bg-3); color: var(--text-0); border-color: var(--accent-2); }
+  .rom-item .rom-tag {
+    font-size: 9px; text-transform: uppercase; letter-spacing: 0.8px;
+    background: var(--bg-3); color: var(--text-2);
+    padding: 2px 6px; border-radius: 4px; margin-left: auto;
+  }
+
+  main {
+    grid-area: main;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    padding: 20px;
+  }
+
+  .stage {
+    position: relative;
+    width: 100%;
+    max-width: 960px;
+    aspect-ratio: 4 / 3;
+    background: #000;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: var(--shadow), 0 0 0 1px var(--border);
+  }
+  #game {
+    width: 100%; height: 100%;
+    display: block;
+    background: #000;
+  }
+  #game.hidden { display: none; }
+
+  .welcome {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 30px;
+    background: linear-gradient(135deg, rgba(18,24,41,0.95), rgba(10,14,26,0.95));
+  }
+  .welcome h2 {
+    font-size: 26px; font-weight: 700; margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .welcome p { color: var(--text-1); font-size: 14px; max-width: 480px; line-height: 1.6; margin-bottom: 24px; }
+  .welcome .big-icon { font-size: 56px; margin-bottom: 16px; opacity: 0.9; }
+  .welcome-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+  .stage-controls {
+    position: absolute; top: 12px; right: 12px;
+    display: flex; gap: 6px;
+    opacity: 0; transition: opacity 0.25s ease;
+    z-index: 5;
+  }
+  .stage:hover .stage-controls { opacity: 1; }
+  .stage-controls .btn { background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); border-color: rgba(255,255,255,0.1); }
+  .stage-controls .btn:hover { background: rgba(0,0,0,0.75); }
+
+  /* Status bar */
+  .status {
+    position: absolute; bottom: 12px; left: 12px;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(8px);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    color: var(--text-1);
+    display: flex; align-items: center; gap: 8px;
+    opacity: 0; transition: opacity 0.25s ease;
+    z-index: 5;
+  }
+  .stage:hover .status { opacity: 1; }
+  .status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-3); box-shadow: 0 0 8px var(--accent-3); }
+
+  /* Mobile touch controls */
+  .touch-pad {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    display: none;
+    padding: 14px 18px 24px;
+    justify-content: space-between;
+    align-items: flex-end;
+    background: linear-gradient(to top, rgba(0,0,0,0.7), transparent);
+    z-index: 4;
+    pointer-events: none;
+  }
+  .touch-pad > * { pointer-events: auto; }
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 44px);
+    gap: 2px;
+  }
+  .dpad-btn {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 8px;
+    color: white; font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+  }
+  .dpad-btn:active { background: var(--accent); }
+  .dpad-btn.up { grid-column: 2; grid-row: 1; }
+  .dpad-btn.left { grid-column: 1; grid-row: 2; }
+  .dpad-btn.right { grid-column: 3; grid-row: 2; }
+  .dpad-btn.down { grid-column: 2; grid-row: 3; }
+  .dpad-btn.mid { grid-column: 2; grid-row: 2; background: rgba(255,255,255,0.05); border-color: transparent; }
+
+  .action-btns { display: flex; gap: 10px; align-items: center; }
+  .abtn {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: rgba(255,94,58,0.85);
+    border: 2px solid rgba(255,255,255,0.25);
+    color: white; font-weight: 700; font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+  }
+  .abtn:active { transform: scale(0.92); }
+  .abtn.b { background: rgba(77,210,255,0.85); }
+
+  @media (max-width: 820px) {
+    .app { grid-template-columns: 1fr; grid-template-areas: "header" "main"; }
+    aside { display: none; }
+    .stage { max-width: 100%; }
+    .touch-pad.show { display: flex; }
+    .menu-toggle { display: inline-flex !important; }
+  }
+  .menu-toggle { display: none; }
+
+  /* Drawer for mobile */
+  .drawer {
+    position: fixed; top: 0; left: -300px; bottom: 0;
+    width: 280px; background: var(--bg-1);
+    z-index: 100;
+    transition: left 0.3s ease;
+    padding: 16px 12px;
+    overflow-y: auto;
+    box-shadow: 4px 0 30px rgba(0,0,0,0.5);
+  }
+  .drawer.open { left: 0; }
+  .drawer-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 99;
+    display: none;
+  }
+  .drawer-backdrop.open { display: block; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--bg-3);
+    color: var(--text-0);
+    padding: 12px 20px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    font-size: 13px;
+    z-index: 200;
+    opacity: 0;
+    transition: all 0.3s ease;
+    max-width: 90vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.error { border-color: var(--accent); }
+  .toast.success { border-color: var(--accent-3); }
+
+  /* Loading overlay */
+  .loader {
+    position: absolute; inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: none; align-items: center; justify-content: center;
+    flex-direction: column; gap: 14px;
+    z-index: 6;
+  }
+  .loader.show { display: flex; }
+  .loader .spinner {
+    width: 42px; height: 42px;
+    border: 3px solid rgba(255,255,255,0.1);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader p { color: var(--text-1); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="logo">
+      <div class="logo-mark">▶</div>
+      <span>RetroPad</span>
+      <span style="color: var(--text-2); font-weight: 400; font-size: 12px; margin-left: 4px;">no navegador</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn ghost menu-toggle" onclick="toggleDrawer()">☰ Sistemas</button>
+      <button class="btn ghost" onclick="document.getElementById('romUpload').click()">
+        ⬆ Upload ROM
+      </button>
+      <input type="file" id="romUpload" accept=".nes,.sfc,.smc,.gba,.gbc,.gb,.gen,.smd,.bin,.n64,.z64,.nds,.psx,.cue,.iso,.zip" style="display:none" onchange="handleUpload(event)" />
+      <button class="btn primary" onclick="toggleFullscreen()">⛶ Tela cheia</button>
+    </div>
+  </header>
+
+  <aside id="sidebar">
+    <h3>Sistemas</h3>
+    <div class="sys-grid" id="sysGrid"></div>
+
+    <h3>ROMs de exemplo</h3>
+    <div class="rom-list" id="homebrewList"></div>
+
+    <h3>Minhas ROMs</h3>
+    <div class="rom-list" id="userRoms">
+      <div style="color: var(--text-2); font-size: 12px; padding: 8px 10px;">
+        Nenhuma ROM enviada ainda. Use o botão <strong>Upload ROM</strong> no topo.
+      </div>
+    </div>
+
+    <h3>Suporte</h3>
+    <div style="padding: 0 10px; color: var(--text-2); font-size: 11px; line-height: 1.6;">
+      <p><strong style="color: var(--text-1);">Teclado:</strong> Setas = D-Pad · Z = A · X = B · A = L · S = R · Enter = Start · Shift = Select</p>
+      <p style="margin-top: 8px;">Em mobile, controles touch aparecem automaticamente.</p>
+    </div>
+  </aside>
+
+  <main>
+    <div class="stage" id="stage">
+      <div class="welcome" id="welcome">
+        <div class="big-icon">🎮</div>
+        <h2>RetroPad</h2>
+        <p>Escolha um sistema à esquerda e selecione uma ROM de exemplo, ou envie sua própria ROM. Tudo roda direto no navegador — sem instalar nada.</p>
+        <div class="welcome-actions">
+          <button class="btn primary" onclick="document.getElementById('romUpload').click()">⬆ Enviar ROM</button>
+          <button class="btn" onclick="toggleDrawer()">☰ Ver sistemas</button>
+        </div>
+      </div>
+
+      <div class="loader" id="loader">
+        <div class="spinner"></div>
+        <p id="loaderText">Carregando emulador…</p>
+      </div>
+
+      <div id="gameContainer" style="width:100%;height:100%;display:none;">
+        <!-- EmulatorJS será injetado aqui -->
+      </div>
+
+      <div class="stage-controls">
+        <button class="btn icon" title="Save State" onclick="saveState()">💾</button>
+        <button class="btn icon" title="Load State" onclick="loadState()">📂</button>
+        <button class="btn icon" title="Mute" onclick="toggleMute()">🔊</button>
+        <button class="btn icon" title="Restart" onclick="restartGame()">↻</button>
+        <button class="btn icon" title="Fechar" onclick="closeGame()">✕</button>
+      </div>
+
+      <div class="status" id="statusBar">
+        <div class="dot"></div>
+        <span id="statusText">Pronto</span>
+      </div>
+
+      <div class="touch-pad" id="touchPad">
+        <div class="dpad">
+          <div class="dpad-btn mid"></div>
+          <div class="dpad-btn up" data-key="up">▲</div>
+          <div class="dpad-btn mid"></div>
+          <div class="dpad-btn left" data-key="left">◀</div>
+          <div class="dpad-btn mid"></div>
+          <div class="dpad-btn right" data-key="right">▶</div>
+          <div class="dpad-btn mid"></div>
+          <div class="dpad-btn down" data-key="down">▼</div>
+          <div class="dpad-btn mid"></div>
+        </div>
+        <div class="action-btns">
+          <div class="abtn b" data-key="b">B</div>
+          <div class="abtn" data-key="a">A</div>
+        </div>
+        <div class="action-btns" style="flex-direction:column;gap:6px;">
+          <div style="display:flex;gap:6px;">
+            <div class="abtn" style="width:44px;height:44px;font-size:11px;background:rgba(255,255,255,0.2);" data-key="start">START</div>
+            <div class="abtn" style="width:44px;height:44px;font-size:11px;background:rgba(255,255,255,0.2);" data-key="select">SELECT</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Mobile drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleDrawer()"></div>
+<div class="drawer" id="drawer">
+  <h3>Sistemas</h3>
+  <div class="sys-grid" id="sysGridDrawer" style="grid-template-columns: 1fr 1fr;"></div>
+  <h3>ROMs de exemplo</h3>
+  <div class="rom-list" id="homebrewListDrawer"></div>
+  <h3>Minhas ROMs</h3>
+  <div class="rom-list" id="userRomsDrawer"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   RetroPad — frontend mínimo para o EmulatorJS
+   ========================================================= */
+
+const SYSTEMS = [
+  { id: 'nes',     name: 'NES',        icon: '🎮', core: 'fceumm',     exts: ['nes','unf','unif','zip'] },
+  { id: 'snes',    name: 'SNES',       icon: '🕹️', core: 'snes9x',     exts: ['smc','sfc','swc','fig','zip'] },
+  { id: 'gba',     name: 'GBA',        icon: '📱', core: 'mgba',       exts: ['gba','agb','zip'] },
+  { id: 'gbc',     name: 'Game Boy',   icon: '👾', core: 'gambatte',   exts: ['gb','gbc','dmg','zip'] },
+  { id: 'genesis', name: 'Genesis',    icon: '🦔', core: 'genesis_plus_gx', exts: ['gen','smd','md','bin','zip'] },
+  { id: 'n64',     name: 'N64',        icon: '👽', core: 'mupen64plus_next', exts: ['n64','z64','v64','zip'] },
+  { id: 'nds',     name: 'NDS',        icon: '📗', core: 'melonds',    exts: ['nds','zip'] },
+  { id: 'psx',     name: 'PlayStation',icon: '💿', core: 'mednafen_psx_hw', exts: ['cue','iso','chd','zip'] },
+];
+
+const HOMEBREW = [
+  {
+    name: 'Sneaky Snake',
+    system: 'nes',
+    desc: 'Homebrew de domínio público',
+    url: 'https://dl.dropboxusercontent.com/s/example/sneaky-snake.nes', // placeholder — usuário fará upload
+    local: true
+  }
+];
+
+let currentSystem = null;
+let emulatorReady = false;
+let userRomStore = []; // {name, system, dataUrl}
+let muted = false;
+
+/* ---------- UI Build ---------- */
+function buildSystems() {
+  const html = SYSTEMS.map(s => `
+    <div class="sys-btn" data-sys="${s.id}" onclick="selectSystem('${s.id}')">
+      <span class="sys-icon">${s.icon}</span>
+      <span>${s.name}</span>
+    </div>
+  `).join('');
+  document.getElementById('sysGrid').innerHTML = html;
+  document.getElementById('sysGridDrawer').innerHTML = html;
+}
+
+function buildHomebrew() {
+  // Como não podemos hospedar ROMs de terceiros, mostramos apenas um aviso
+  // e links para repositórios de homebrew livre (PD)
+  const html = `
+    <div class="rom-item" style="cursor:default;flex-direction:column;align-items:flex-start;gap:6px;">
+      <div style="color: var(--text-1); font-size: 12px;">
+        🕹️ <strong>Homebrew livre (PD)</strong>
+      </div>
+      <div style="color: var(--text-2); font-size: 11px; line-height:1.5;">
+        Baixe ROMs de domínio público em:<br>
+        • <a href="https://www.pdroms.de" target="_blank" style="color: var(--accent-2);">pdroms.de</a><br>
+        • <a href="https://itch.io/games/free/tag-homebrew" target="_blank" style="color: var(--accent-2);">itch.io/homebrew</a><br>
+        depois use <strong>Upload ROM</strong>.
+      </div>
+    </div>
+  `;
+  document.getElementById('homebrewList').innerHTML = html;
+  document.getElementById('homebrewListDrawer').innerHTML = html;
+}
+
+function renderUserRoms() {
+  const target = document.getElementById('userRoms');
+  const drawer = document.getElementById('userRomsDrawer');
+  if (userRomStore.length === 0) {
+    const msg = `<div style="color: var(--text-2); font-size: 12px; padding: 8px 10px;">Nenhuma ROM enviada ainda.</div>`;
+    target.innerHTML = msg;
+    drawer.innerHTML = msg;
+    return;
+  }
+  const html = userRomStore.map((r, i) => `
+    <div class="rom-item" onclick="playUserRom(${i})">
+      <span>📁</span>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.name}</span>
+      <span class="rom-tag">${r.system}</span>
+    </div>
+  `).join('');
+  target.innerHTML = html;
+  drawer.innerHTML = html;
+}
+
+/* ---------- System Selection ---------- */
+function selectSystem(id) {
+  currentSystem = SYSTEMS.find(s => s.id === id);
+  document.querySelectorAll('.sys-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.sys === id);
+  });
+  toast(`Sistema: ${currentSystem.name} — agora envie uma ROM`, 'success');
+  closeDrawer();
+}
+
+/* ---------- ROM Upload ---------- */
+function handleUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  if (!currentSystem) {
+    // tenta adivinhar o sistema pela extensão
+    const ext = file.name.split('.').pop().toLowerCase();
+    const guess = SYSTEMS.find(s => s.exts.includes(ext));
+    if (guess) {
+      currentSystem = guess;
+      document.querySelectorAll('.sys-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.sys === guess.id);
+      });
+      toast(`Sistema detectado: ${guess.name}`, 'success');
+    } else {
+      toast('Selecione um sistema antes de enviar a ROM', 'error');
+      event.target.value = '';
+      return;
+    }
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const blob = new Blob([e.target.result]);
+    const url = URL.createObjectURL(blob);
+    userRomStore.push({
+      name: file.name,
+      system: currentSystem.name,
+      url: url,
+      data: e.target.result
+    });
+    renderUserRoms();
+    toast(`"${file.name}" carregado. Clique para jogar!`, 'success');
+    playUserRom(userRomStore.length - 1);
+  };
+  reader.readAsArrayBuffer(file);
+  event.target.value = '';
+}
+
+function playUserRom(index) {
+  const rom = userRomStore[index];
+  if (!rom) return;
+  // detecta sistema pelo nome salvo
+  const sys = SYSTEMS.find(s => s.name === rom.system) || currentSystem;
+  if (!sys) { toast('Sistema desconhecido', 'error'); return; }
+  currentSystem = sys;
+  startEmulator(rom.url, sys);
+}
+
+/* ---------- EmulatorJS Integration ---------- */
+function startEmulator(romUrl, sys) {
+  document.getElementById('welcome').style.display = 'none';
+  document.getElementById('gameContainer').style.display = 'block';
+  document.getElementById('loader').classList.add('show');
+  document.getElementById('loaderText').textContent = `Carregando ${sys.name}…`;
+  document.getElementById('statusText').textContent = `Iniciando ${sys.name}…`;
+
+  // Remove instância anterior
+  document.getElementById('gameContainer').innerHTML = '';
+  window.EJS_player = '#gameContainer';
+  window.EJS_gameUrl = romUrl;
+  window.EJS_core = sys.core;
+  window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
+  window.EJS_startOnLoaded = true;
+  window.EJS_color = '#ff5e3a';
+  window.EJS_backgroundColor = '#000';
+  window.EJS_alignStartButton = 'center';
+  window.EJS_startButtonName = '▶ Iniciar';
+  window.EJS_DEBUG_XX = false;
+  // Lista de BIOS opcionais — EmulatorJS baixa se necessário para PSX, etc.
+
+  // Carrega o loader
+  const existing = document.getElementById('ejs-loader');
+  if (existing) existing.remove();
+
+  const script = document.createElement('script');
+  script.id = 'ejs-loader';
+  script.src = 'https://cdn.emulatorjs.org/stable/data/loader.js';
+  script.onload = () => {
+    document.getElementById('loader').classList.remove('show');
+    document.getElementById('statusText').textContent = `Rodando: ${sys.name}`;
+    emulatorReady = true;
+    showTouchIfNeeded();
+  };
+  script.onerror = () => {
+    document.getElementById('loader').classList.remove('show');
+    toast('Erro ao carregar emulador. Verifique sua internet.', 'error');
+  };
+  document.body.appendChild(script);
+}
+
+/* ---------- Controls / Actions ---------- */
+function saveState() {
+  if (window.EJS_emulator && window.EJS_emulator.saveState) {
+    window.EJS_emulator.saveState();
+    toast('Estado salvo', 'success');
+  } else {
+    toast('Emulador ainda carregando', 'error');
+  }
+}
+function loadState() {
+  if (window.EJS_emulator && window.EJS_emulator.loadState) {
+    window.EJS_emulator.loadState();
+    toast('Estado carregado', 'success');
+  }
+}
+function toggleMute() {
+  if (window.EJS_emulator && window.EJS_emulator.toggleMute) {
+    window.EJS_emulator.toggleMute();
+    muted = !muted;
+    toast(muted ? 'Som: mudo' : 'Som: ligado');
+  }
+}
+function restartGame() {
+  if (window.EJS_emulator && window.EJS_emulator.restart) {
+    window.EJS_emulator.restart();
+    toast('Reiniciando…');
+  }
+}
+function closeGame() {
+  if (!confirm('Fechar o jogo atual?')) return;
+  document.getElementById('gameContainer').innerHTML = '';
+  document.getElementById('gameContainer').style.display = 'none';
+  document.getElementById('welcome').style.display = 'flex';
+  document.getElementById('touchPad').classList.remove('show');
+  emulatorReady = false;
+  document.getElementById('statusText').textContent = 'Pronto';
+}
+
+function toggleFullscreen() {
+  const stage = document.getElementById('stage');
+  if (!document.fullscreenElement) {
+    stage.requestFullscreen?.() || stage.webkitRequestFullscreen?.();
+  } else {
+    document.exitFullscreen?.() || document.webkitExitFullscreen?.();
+  }
+}
+
+/* ---------- Touch controls ---------- */
+function showTouchIfNeeded() {
+  const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  if (isTouch) {
+    document.getElementById('touchPad').classList.add('show');
+  }
+}
+
+// Touch -> keyboard mapping via EmulatorJS events
+const touchKeyMap = {
+  up:    { player: 1, button: 0x10 },
+  down:  { player: 1, button: 0x20 },
+  left:  { player: 1, button: 0x40 },
+  right: { player: 1, button: 0x80 },
+  a:     { player: 1, button: 0x01 },
+  b:     { player: 1, button: 0x02 },
+  start: { player: 1, button: 0x08 },
+  select:{ player: 1, button: 0x04 },
+};
+
+document.addEventListener('pointerdown', (e) => {
+  const btn = e.target.closest('[data-key]');
+  if (!btn) return;
+  const k = btn.dataset.key;
+  const map = touchKeyMap[k];
+  if (map && window.EJS_emulator && window.EJS_emulator.gameManager) {
+    try {
+      window.EJS_emulator.gameManager.press(map.player, map.button);
+    } catch(err) {}
+  }
+});
+document.addEventListener('pointerup', (e) => {
+  const btn = e.target.closest('[data-key]');
+  if (!btn) return;
+  const k = btn.dataset.key;
+  const map = touchKeyMap[k];
+  if (map && window.EJS_emulator && window.EJS_emulator.gameManager) {
+    try {
+      window.EJS_emulator.gameManager.release(map.player, map.button);
+    } catch(err) {}
+  }
+});
+
+/* ---------- Drawer (mobile) ---------- */
+function toggleDrawer() {
+  document.getElementById('drawer').classList.toggle('open');
+  document.getElementById('drawerBackdrop').classList.toggle('open');
+}
+function closeDrawer() {
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawerBackdrop').classList.remove('open');
+}
+
+/* ---------- Toast ---------- */
+let toastTimer = null;
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+/* ---------- Init ---------- */
+buildSystems();
+buildHomebrew();
+renderUserRoms();
+showTouchIfNeeded();
+</script>
+
+</body>
+</html>
